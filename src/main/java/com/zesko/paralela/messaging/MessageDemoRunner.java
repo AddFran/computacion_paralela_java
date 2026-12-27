@@ -1,13 +1,13 @@
-package com.zesko.paralela.producer;
-
-import com.zesko.paralela.messaging.dto.TaskMessage;
+package com.zesko.paralela.messaging;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
 @Component
+@Profile("messaging-demo")
 public class MessageDemoRunner implements CommandLineRunner{
     private final MessageProducer producer;
 

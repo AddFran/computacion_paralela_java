@@ -1,7 +1,4 @@
-package com.zesko.paralela.producer;
-
-import com.zesko.paralela.messaging.config.RabbitMQConfig;
-import com.zesko.paralela.messaging.dto.TaskMessage;
+package com.zesko.paralela.messaging;
 
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;

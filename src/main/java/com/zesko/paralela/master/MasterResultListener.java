@@ -1,0 +1,63 @@
+package com.zesko.paralela.master;
+
+import com.zesko.paralela.messaging.TaskResultMessage;
+
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.stereotype.Component;
+
+@Component
+public class MasterResultListener {
+
+    private final TaskTracker taskTracker;
+    private final ResultConsolidator resultConsolidator;
+
+    public MasterResultListener(
+            TaskTracker taskTracker,
+            ResultConsolidator resultConsolidator) {
+
+        this.taskTracker = taskTracker;
+        this.resultConsolidator = resultConsolidator;
+    }
+
+    @RabbitListener(queues = "${app.rabbitmq.result-queue}")
+    public void recibirResultado(TaskResultMessage resultado) {
+
+        boolean registrado =
+                taskTracker.registrarResultado(resultado);
+
+        if (!registrado) {
+            System.out.println(
+                    "Resultado duplicado o tarea desconocida: "
+                    + resultado.getTaskId());
+            return;
+        }
+
+        System.out.println(
+                "Resultado recibido: "
+                + resultado.getTaskId()
+                + " | Comprobante: "
+                + resultado.getIdComprobante()
+                + " | Estado: "
+                + (resultado.isExitoso() ? "EXITOSA" : "FALLIDA"));
+
+        mostrarProgreso();
+
+        resultConsolidator.consolidarSiCompleto();
+    }
+
+    private void mostrarProgreso() {
+
+        int total = taskTracker.getTotalTareas();
+        int recibidos = taskTracker.getTotalResultados();
+
+        double porcentaje = total == 0
+                ? 0
+                : (recibidos * 100.0) / total;
+
+        System.out.printf(
+                "Progreso: %d/%d resultados (%.2f%%)%n",
+                recibidos,
+                total,
+                porcentaje);
+    }
+}

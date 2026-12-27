@@ -1,4 +1,4 @@
-package com.zesko.paralela.messaging.config;
+package com.zesko.paralela.messaging;
 
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
@@ -71,4 +71,26 @@ public class RabbitMQConfig {
 
         return template;
     }
+
+    @Bean
+    public Queue resultadosQueue(){
+        return QueueBuilder.durable("resultados.queue").build();
+    }
+
+    @Bean
+    public DirectExchange resultadosExchange() {
+        return new DirectExchange("resultados.exchange");
+    }
+
+    @Bean
+    public Binding resultadosBinding(
+            Queue resultadosQueue,
+            DirectExchange resultadosExchange) {
+
+        return BindingBuilder
+                .bind(resultadosQueue)
+                .to(resultadosExchange)
+                .with("resultados.routing");
+    }
+
 }
