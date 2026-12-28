@@ -20,9 +20,13 @@ public class SequentialProcessor{
     private final Path outputDirectory;
 
     public SequentialProcessor(){
+        this(Paths.get("data","comprobantes/lote-16396749848212716628"), Paths.get("results"));
+    }
+
+    public SequentialProcessor(Path inputDirectory, Path outputDirectory){
         this.processor=new ComprobanteProcessor();
-        this.inputDirectory=Paths.get("data","comprobantes/lote-16396749848212716628");
-        this.outputDirectory=Paths.get("results");
+        this.inputDirectory=inputDirectory;
+        this.outputDirectory=outputDirectory;
     }
 
     private List<Path> obtenerArchivosXML() throws IOException{
@@ -137,7 +141,13 @@ public class SequentialProcessor{
     }
 
     public static void main(String[] args){
-        SequentialProcessor sequentialProcessor=new SequentialProcessor();
+        Path inputDir = args.length > 0
+                ? Paths.get(args[0])
+                : Paths.get("data","comprobantes/lote-16396749848212716628");
+        Path outputDir = args.length > 1
+                ? Paths.get(args[1])
+                : Paths.get("results");
+        SequentialProcessor sequentialProcessor=new SequentialProcessor(inputDir, outputDir);
         try{
             sequentialProcessor.procesarTodos();
         }catch(IOException e){

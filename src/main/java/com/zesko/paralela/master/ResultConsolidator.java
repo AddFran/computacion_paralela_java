@@ -2,6 +2,7 @@ package com.zesko.paralela.master;
 
 import com.zesko.paralela.messaging.TaskResultMessage;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedWriter;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -18,6 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class ResultConsolidator {
 
     private final TaskTracker taskTracker;
+
+    @Value("${app.results.dir:results}")
+    private String resultsDir = "results";
 
     private final AtomicBoolean consolidacionRealizada =
             new AtomicBoolean(false);
@@ -37,6 +42,7 @@ public class ResultConsolidator {
         }
 
         try {
+            taskTracker.registrarFinConsolidacion();
             guardarResultados();
             mostrarResumen();
 
@@ -50,9 +56,11 @@ public class ResultConsolidator {
 
     private void guardarResultados() throws IOException {
 
-        Path directorio = Paths.get("results");
+        Path directorio = Paths.get(resultsDir);
         Files.createDirectories(directorio);
 
+        Path archivoTemporal = directorio.resolve(
+                "resultados_distribuidos.csv.tmp");
         Path archivo = directorio.resolve(
                 "resultados_distribuidos.csv");
 
@@ -60,7 +68,7 @@ public class ResultConsolidator {
                 taskTracker.getResultados();
 
         try (BufferedWriter writer = Files.newBufferedWriter(
-                archivo,
+                archivoTemporal,
                 StandardCharsets.UTF_8)) {
 
             writer.write(
@@ -88,6 +96,8 @@ public class ResultConsolidator {
                 writer.newLine();
             }
         }
+
+        Files.move(archivoTemporal, archivo, StandardCopyOption.REPLACE_EXISTING);
 
         System.out.println(
                 "Resultados distribuidos guardados en: "
@@ -122,6 +132,14 @@ public class ResultConsolidator {
                 + taskTracker.getFallidas());
         System.out.println(
                 "Pendientes: " + taskTracker.getPendientes());
+        System.out.println(
+                "Duplicados ignorados: " + taskTracker.getDuplicadosIgnorados());
+
+        double tiempoTotal = taskTracker.getTiempoTotalSegundos();
+        int total = taskTracker.getTotalTareas();
+        double throughput = tiempoTotal > 0 ? total / tiempoTotal : 0.0;
+        System.out.printf("Tiempo total distribuido (Tp): %.4f segundos%n", tiempoTotal);
+        System.out.printf("Throughput distribuido: %.2f comprobantes/segundo%n", throughput);
         System.out.println("==================================");
     }
 }

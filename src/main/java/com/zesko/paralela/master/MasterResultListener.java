@@ -3,9 +3,11 @@ package com.zesko.paralela.master;
 import com.zesko.paralela.messaging.TaskResultMessage;
 
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("master")
 public class MasterResultListener {
 
     private final TaskTracker taskTracker;
@@ -28,19 +30,22 @@ public class MasterResultListener {
         if (!registrado) {
             System.out.println(
                     "Resultado duplicado o tarea desconocida: "
-                    + resultado.getTaskId());
+                    + (resultado != null ? resultado.getTaskId() : "null"));
             return;
         }
 
-        System.out.println(
-                "Resultado recibido: "
-                + resultado.getTaskId()
-                + " | Comprobante: "
-                + resultado.getIdComprobante()
-                + " | Estado: "
-                + (resultado.isExitoso() ? "EXITOSA" : "FALLIDA"));
-
-        mostrarProgreso();
+        int recibidos = taskTracker.getTotalResultados();
+        int total = taskTracker.getTotalTareas();
+        if (!resultado.isExitoso() || recibidos <= 5 || recibidos % 500 == 0 || (total > 0 && recibidos == total)) {
+            System.out.println(
+                    "Resultado recibido: "
+                    + resultado.getTaskId()
+                    + " | Comprobante: "
+                    + resultado.getIdComprobante()
+                    + " | Estado: "
+                    + (resultado.isExitoso() ? "EXITOSA" : "FALLIDA"));
+            mostrarProgreso();
+        }
 
         resultConsolidator.consolidarSiCompleto();
     }

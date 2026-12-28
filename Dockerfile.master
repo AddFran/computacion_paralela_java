@@ -1,0 +1,29 @@
+# ==========================================
+# Dockerfile.master - Multi-stage build
+# ==========================================
+FROM maven:3.9.9-eclipse-temurin-17-alpine AS builder
+WORKDIR /build
+
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+
+COPY src ./src
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+
+RUN mkdir -p /app/data/comprobantes /app/results
+
+COPY --from=builder /build/target/demo-1.0-SNAPSHOT.jar /app/app.jar
+
+ENV SPRING_PROFILES_ACTIVE=master \
+    SPRING_RABBITMQ_HOST=rabbitmq \
+    SPRING_RABBITMQ_PORT=5672 \
+    SPRING_RABBITMQ_USERNAME=guest \
+    SPRING_RABBITMQ_PASSWORD=guest \
+    APP_RABBITMQ_RESULT_QUEUE=resultados.queue \
+    APP_DATA_DIR=/app/data/comprobantes \
+    APP_RESULTS_DIR=/app/results
+
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Dloader.main=com.zesko.paralela.master.MasterApplication", "-jar", "/app/app.jar"]

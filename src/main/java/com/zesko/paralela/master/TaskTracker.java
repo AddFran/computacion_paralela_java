@@ -11,10 +11,13 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Component
 public class TaskTracker {
     private volatile boolean loteCerrado = false;
+    private final AtomicLong inicioLoteNanos = new AtomicLong(0L);
+    private final AtomicLong finLoteNanos = new AtomicLong(0L);
 
     private final ConcurrentMap<String, String> estados =
             new ConcurrentHashMap<>();
@@ -26,15 +29,38 @@ public class TaskTracker {
     private final Set<String> tareasPublicadas =
             ConcurrentHashMap.newKeySet();
 
+    // Evita duplicación de resultados por idComprobante ante reenvíos/reentregas.
+    private final Set<String> comprobantesProcesados =
+            ConcurrentHashMap.newKeySet();
+
     private final AtomicInteger exitosas = new AtomicInteger(0);
     private final AtomicInteger fallidas = new AtomicInteger(0);
+    private final AtomicInteger duplicadosIgnorados = new AtomicInteger(0);
+
+    public void iniciarLote() {
+        inicioLoteNanos.compareAndSet(0L, System.nanoTime());
+    }
 
     public void registrarTarea(String taskId) {
+        iniciarLote();
         estados.putIfAbsent(taskId, "PENDIENTE");
     }
 
     public void finalizarEnvioTareas() {
         loteCerrado = true;
+    }
+
+    public void registrarFinConsolidacion() {
+        finLoteNanos.compareAndSet(0L, System.nanoTime());
+    }
+
+    public double getTiempoTotalSegundos() {
+        long inicio = inicioLoteNanos.get();
+        if (inicio == 0L) {
+            return 0.0;
+        }
+        long fin = finLoteNanos.get() != 0L ? finLoteNanos.get() : System.nanoTime();
+        return (fin - inicio) / 1_000_000_000.0;
     }
 
     public void marcarPublicada(String taskId) {
@@ -51,7 +77,8 @@ public class TaskTracker {
     }
 
     /**
-     * Registra el resultado completo recibido desde un Worker.
+     * Registra el resultado completo recibido desde un Worker de manera atómica e idempotente.
+     * Garantiza exclusión mutua por taskId y unicidad por idComprobante ante reentregas de RabbitMQ.
      *
      * @return true si el resultado fue registrado por primera vez.
      */
@@ -62,34 +89,37 @@ public class TaskTracker {
         }
 
         String taskId = resultado.getTaskId();
+        final boolean[] registrado = {false};
 
-        if (!estados.containsKey(taskId)) {
-            return false;
-        }
-
-        // Si RabbitMQ entrega nuevamente el mensaje, no duplicamos el resultado.
-        TaskResultMessage anterior =
-                resultados.putIfAbsent(taskId, resultado);
-
-        if (anterior != null) {
-            return false;
-        }
-
-        estados.compute(taskId, (id, estadoActual) -> {
-            if (estadoActual == null) {
-                return null;
+        estados.computeIfPresent(taskId, (id, estadoActual) -> {
+            if ("EXITOSA".equals(estadoActual) || "FALLIDA".equals(estadoActual)) {
+                duplicadosIgnorados.incrementAndGet();
+                return estadoActual;
             }
 
+            String idComprobante = resultado.getIdComprobante();
+            if (idComprobante != null && !comprobantesProcesados.add(idComprobante)) {
+                duplicadosIgnorados.incrementAndGet();
+                return estadoActual;
+            }
+
+            TaskResultMessage anterior = resultados.putIfAbsent(taskId, resultado);
+            if (anterior != null) {
+                duplicadosIgnorados.incrementAndGet();
+                return estadoActual;
+            }
+
+            if (resultado.isExitoso()) {
+                exitosas.incrementAndGet();
+            } else {
+                fallidas.incrementAndGet();
+            }
+
+            registrado[0] = true;
             return resultado.isExitoso() ? "EXITOSA" : "FALLIDA";
         });
 
-        if (resultado.isExitoso()) {
-            exitosas.incrementAndGet();
-        } else {
-            fallidas.incrementAndGet();
-        }
-
-        return true;
+        return registrado[0];
     }
 
     /*
@@ -144,6 +174,14 @@ public class TaskTracker {
 
     public int getFallidas() {
         return fallidas.get();
+    }
+
+    public int getDuplicadosIgnorados() {
+        return duplicadosIgnorados.get();
+    }
+
+    public boolean isLoteCerrado() {
+        return loteCerrado;
     }
 
     public int getPendientes() {

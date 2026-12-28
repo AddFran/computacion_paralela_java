@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: master-service
+  labels:
+    app: master
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app: master
+  ports:
+    - name: placeholder
+      port: 8080
+      targetPort: 8080

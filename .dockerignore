@@ -1,0 +1,13 @@
+target/
+.git/
+.gitignore
+.vscode/
+data/
+results/
+k8s/
+scripts/
+*.log
+*.tmp
+*.md
+.DS_Store
+Thumbs.db

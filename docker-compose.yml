@@ -1,0 +1,59 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: paralela-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: paralela
+      RABBITMQ_DEFAULT_PASS: paralela123
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    image: proyecto-paralela-worker:1.0
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: paralela
+      SPRING_RABBITMQ_PASSWORD: paralela123
+      APP_RABBITMQ_RESULT_QUEUE: resultados.queue
+      APP_DATA_DIR: /app/data/comprobantes
+      RABBITMQ_PREFETCH: "1"
+      WORKER_DELAY_MS: "0"
+    volumes:
+      - ./data:/app/data:ro
+
+  master:
+    build:
+      context: .
+      dockerfile: Dockerfile.master
+    image: proyecto-paralela-master:1.0
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: master
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: paralela
+      SPRING_RABBITMQ_PASSWORD: paralela123
+      APP_RABBITMQ_RESULT_QUEUE: resultados.queue
+      APP_DATA_DIR: /app/data/comprobantes
+      APP_RESULTS_DIR: /app/results
+    volumes:
+      - ./data:/app/data:ro
+      - ./results:/app/results

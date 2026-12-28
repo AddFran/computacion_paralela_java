@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: master-deployment
+  labels:
+    app: master
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: master
+  template:
+    metadata:
+      labels:
+        app: master
+    spec:
+      initContainers:
+        - name: wait-for-rabbitmq
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z rabbitmq-service 5672; do
+                echo "Esperando a rabbitmq-service:5672..."
+                sleep 2
+              done
+      containers:
+        - name: master
+          image: proyecto-paralela-master:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "master"
+          envFrom:
+            - configMapRef:
+                name: paralela-config
+            - secretRef:
+                name: paralela-secret
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "384Mi"
+            limits:
+              cpu: "1000m"
+              memory: "768Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test -f /tmp/app-ready"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "test -d /proc/1"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - name: data-volume
+              mountPath: /app/data
+              readOnly: true
+            - name: results-volume
+              mountPath: /app/results
+      volumes:
+        - name: data-volume
+          hostPath:
+            path: /mnt/paralela/data
+            type: DirectoryOrCreate
+        - name: results-volume
+          hostPath:
+            path: /mnt/paralela/results
+            type: DirectoryOrCreate

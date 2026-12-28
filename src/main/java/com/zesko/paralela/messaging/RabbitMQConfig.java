@@ -5,6 +5,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,6 +19,12 @@ public class RabbitMQConfig {
     public static final String DLQ_NAME = "tareas.dlq";
     public static final String DLQ_EXCHANGE_NAME = "tareas.dlq.exchange";
     public static final String DLQ_ROUTING_KEY = "tarea.dlq";
+
+    public static final String RESULT_EXCHANGE_NAME = "resultados.exchange";
+    public static final String RESULT_ROUTING_KEY = "resultados.routing";
+
+    @Value("${app.rabbitmq.result-queue:resultados.queue}")
+    private String resultQueueName;
 
     @Bean
     public Queue taskQueue() {
@@ -74,12 +81,12 @@ public class RabbitMQConfig {
 
     @Bean
     public Queue resultadosQueue(){
-        return QueueBuilder.durable("resultados.queue").build();
+        return QueueBuilder.durable(resultQueueName).build();
     }
 
     @Bean
     public DirectExchange resultadosExchange() {
-        return new DirectExchange("resultados.exchange");
+        return new DirectExchange(RESULT_EXCHANGE_NAME);
     }
 
     @Bean
@@ -90,7 +97,7 @@ public class RabbitMQConfig {
         return BindingBuilder
                 .bind(resultadosQueue)
                 .to(resultadosExchange)
-                .with("resultados.routing");
+                .with(RESULT_ROUTING_KEY);
     }
 
 }
