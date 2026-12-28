@@ -142,4 +142,28 @@ public class ResultConsolidator {
         System.out.printf("Throughput distribuido: %.2f comprobantes/segundo%n", throughput);
         System.out.println("==================================");
     }
+
+    public synchronized void consolidarParcialPorCierre(String motivo) {
+        if (consolidacionRealizada.get() || taskTracker.getTotalResultados() == 0) {
+            return;
+        }
+        System.err.printf(
+                "Consolidando por contingencia (%s): %s%n",
+                motivo,
+                taskTracker.resumenDiagnostico()
+        );
+        if (!consolidacionRealizada.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            taskTracker.registrarFinConsolidacion();
+            guardarResultados();
+            mostrarResumen();
+        } catch (IOException e) {
+            consolidacionRealizada.set(false);
+            throw new RuntimeException(
+                    "Error al consolidar resultados por contingencia", e);
+        }
+    }
+
 }

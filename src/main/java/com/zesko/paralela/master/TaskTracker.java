@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -215,5 +216,27 @@ public class TaskTracker {
         );
 
         return lista;
+    }
+
+    public List<String> getTaskIdsPendientes(int limite) {
+        return estados.entrySet().stream()
+                .filter(e -> "PENDIENTE".equals(e.getValue()) || "PUBLICADA".equals(e.getValue()))
+                .limit(limite)
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    public String resumenDiagnostico() {
+        return String.format(
+                "loteCerrado=%s, totalTareas=%d, publicadas=%d, resultados=%d, exitosas=%d, fallidas=%d, pendientes=%d, duplicados=%d",
+                loteCerrado,
+                getTotalTareas(),
+                getPublicadas(),
+                getTotalResultados(),
+                exitosas.get(),
+                fallidas.get(),
+                getPendientes(),
+                duplicadosIgnorados.get()
+        );
     }
 }

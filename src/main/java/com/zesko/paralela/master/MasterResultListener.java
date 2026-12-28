@@ -28,9 +28,12 @@ public class MasterResultListener {
                 taskTracker.registrarResultado(resultado);
 
         if (!registrado) {
-            System.out.println(
-                    "Resultado duplicado o tarea desconocida: "
-                    + (resultado != null ? resultado.getTaskId() : "null"));
+            System.err.printf(
+                    "Resultado NO registrado/duplicado: taskId=%s, comprobante=%s, %s%n",
+                    resultado != null ? resultado.getTaskId() : "null",
+                    resultado != null ? resultado.getIdComprobante() : "null",
+                    taskTracker.resumenDiagnostico());
+            resultConsolidator.consolidarSiCompleto();
             return;
         }
 
